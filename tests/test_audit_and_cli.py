@@ -110,3 +110,41 @@ def test_cli_end_to_end(tmp_path: Path) -> None:
     explain_res = runner.invoke(app, ["explain", str(run_dirs[0]), "STU-0001"])
     assert explain_res.exit_code == 0, explain_res.output
     assert "VERIFIED" in explain_res.output
+
+
+def test_cli_generate_classes_from_students(tmp_path: Path) -> None:
+    s_path = tmp_path / "students.csv"
+    s_path.write_text(
+        "student_id,choice_1,choice_2\nS1,Course B,Course A\nS2,Course A,Course C\n",
+        encoding="utf-8",
+    )
+    c_out = tmp_path / "classes.csv"
+    cfg_path = tmp_path / "config.toml"
+    cfg_path.write_text(
+        '[columns]\nchoice_columns = ["choice_1", "choice_2"]\n'
+        "[optimization]\nrank_weights = [100.0, 80.0]\n",
+        encoding="utf-8",
+    )
+
+    gen_res = runner.invoke(
+        app,
+        [
+            "generate-classes",
+            "-s",
+            str(s_path),
+            "-o",
+            str(c_out),
+            "-c",
+            str(cfg_path),
+            "--max-capacity",
+            "5",
+            "--min-capacity",
+            "0",
+        ],
+    )
+    assert gen_res.exit_code == 0, gen_res.output
+    assert "3" in gen_res.output
+    content = c_out.read_text(encoding="utf-8")
+    assert "Course A,5,0" in content
+    assert "Course B,5,0" in content
+    assert "Course C,5,0" in content

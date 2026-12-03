@@ -113,6 +113,7 @@ When multiple allocations achieve the exact same total preference score, `tie_br
 | `uv run deca validate` | Validate `config.toml`, student preferences, and course seat limits. |
 | `uv run deca solve` | Find the globally optimal allocation and write audit artifacts. |
 | `uv run deca explain <run_dir> <student_id>` | Verify CSV SHA-256 integrity and explain why a student missed higher choices. |
+| `uv run deca generate-classes` | Extract unique courses from a students file into a `classes.csv` template. |
 | `uv run deca generate-sample` | Generate a synthetic dataset (default: 300 students, 15 courses, 5 choices). |
 
 Common `solve` overrides:

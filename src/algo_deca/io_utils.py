@@ -405,3 +405,76 @@ def load_and_validate_inputs(
             )
 
     return students, classes, warnings
+
+
+def generate_classes_from_students(
+    students_path: Path,
+    classes_out: Path,
+    config: AppConfig,
+    max_capacity: int | None = None,
+    min_capacity: int | None = None,
+) -> tuple[Path, int]:
+    """Extract unique class IDs from a students file and write a classes CSV/XLSX template."""
+    student_headers, student_rows = _read_tabular(students_path)
+    cols = config.columns
+    present_choice_cols = [c for c in cols.choice_columns if c in student_headers]
+    if not present_choice_cols:
+        raise DataValidationError(
+            [
+                f"Students file has none of the configured choice columns: "
+                f"{', '.join(cols.choice_columns)}"
+            ]
+        )
+
+    unique_classes: set[str] = set()
+    for row in student_rows:
+        for col in present_choice_cols:
+            val = row.get(col, "").strip()
+            if val:
+                unique_classes.add(val)
+
+    if not unique_classes:
+        raise DataValidationError(["No class choices found in the students file."])
+
+    resolved_max = (
+        max_capacity
+        if max_capacity is not None
+        else (
+            config.optimization.default_max_capacity
+            if config.optimization.default_max_capacity is not None
+            else 21
+        )
+    )
+    resolved_min = (
+        min_capacity if min_capacity is not None else config.optimization.default_min_capacity
+    )
+    if resolved_max < 0 or resolved_min < 0 or resolved_min > resolved_max:
+        raise DataValidationError(
+            [f"Invalid capacities: min_capacity={resolved_min}, max_capacity={resolved_max}."]
+        )
+
+    sorted_classes = sorted(unique_classes)
+    headers = [cols.class_id, cols.max_capacity, cols.min_capacity]
+    rows = [[cid, resolved_max, resolved_min] for cid in sorted_classes]
+
+    classes_out.parent.mkdir(parents=True, exist_ok=True)
+    suffix = classes_out.suffix.lower()
+    if suffix == ".csv":
+        with classes_out.open("w", encoding="utf-8", newline="") as fh:
+            writer = csv.writer(fh)
+            writer.writerow(headers)
+            writer.writerows(rows)
+    elif suffix == ".xlsx":
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.title = "classes"
+        ws.append(headers)
+        for row in rows:
+            ws.append(row)
+        wb.save(classes_out)
+    else:
+        raise DataValidationError(
+            [f"Unsupported output format '{classes_out.suffix}'. Use .csv or .xlsx."]
+        )
+
+    return classes_out, len(sorted_classes)

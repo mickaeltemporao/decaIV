@@ -11,7 +11,11 @@ from rich.panel import Panel
 from rich.table import Table
 
 from algo_deca.audit import explain_student_assignment, write_run_artifacts
-from algo_deca.io_utils import load_and_validate_inputs, load_config
+from algo_deca.io_utils import (
+    generate_classes_from_students,
+    load_and_validate_inputs,
+    load_config,
+)
 from algo_deca.models import AppConfig, DataValidationError, InfeasibleAssignmentError
 from algo_deca.sample_data import generate_sample_dataset
 from algo_deca.solver import solve_assignments
@@ -306,6 +310,46 @@ def generate_sample(
     console.print(
         f"[green]Generated sample dataset:[/green] {s_path} ({num_students} students) "
         f"and {c_path} ({num_classes} classes)."
+    )
+
+
+@app.command("generate-classes")
+def generate_classes(
+    students: Annotated[
+        Path | None, typer.Option("--students", "-s", help="Students CSV/XLSX path.")
+    ] = None,
+    out: Annotated[
+        Path, typer.Option("--out", "-o", help="Output path for generated classes file.")
+    ] = Path("classes.csv"),
+    config: Annotated[Path, typer.Option("--config", "-c", help="Path to config.toml.")] = Path(
+        "config.toml"
+    ),
+    max_capacity: Annotated[
+        int | None,
+        typer.Option("--max-capacity", help="Default max capacity per class."),
+    ] = None,
+    min_capacity: Annotated[
+        int | None,
+        typer.Option("--min-capacity", help="Default min capacity per class."),
+    ] = None,
+) -> None:
+    """Generate a classes.csv/.xlsx file from unique choices in a students file."""
+    try:
+        cfg, students_path, _, _, _ = _load_effective_config(config, students, None)
+        out_path, count = generate_classes_from_students(
+            students_path=students_path,
+            classes_out=out,
+            config=cfg,
+            max_capacity=max_capacity,
+            min_capacity=min_capacity,
+        )
+    except DataValidationError as exc:
+        console.print(f"[red bold]Error:[/red bold] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    console.print(
+        f"[green]Generated {out_path}[/green] with [bold]{count}[/bold] unique classes.\n"
+        f"Next: [bold]uv run deca solve -s {students_path} -k {out_path}[/bold]"
     )
 
 
