@@ -417,32 +417,42 @@ def generate_classes_from_students(
     """Extract unique class IDs from a students file and write a classes CSV/XLSX template."""
     student_headers, student_rows = _read_tabular(students_path)
     cols = config.columns
-    excluded_cols = {
-        cols.student_id,
-        cols.priority,
-        cols.invalid,
-        cols.eligible_classes,
-        cols.unavailable_slots,
-    }
-    # Detect choice columns automatically: columns with repeated (non-unique) values.
-    detected_choice_cols: list[str] = []
-    for header in student_headers:
-        if header in excluded_cols:
-            continue
-        values = [
-            v for row in student_rows if (v := row.get(header, "").strip())
-        ]
-        if len(values) > len(set(values)):
-            detected_choice_cols.append(header)
+    configured_choice_cols = [c for c in cols.choice_columns if c in student_headers]
+    if configured_choice_cols:
+        present_choice_cols = configured_choice_cols
+    else:
+        excluded_cols = {
+            cols.student_id,
+            cols.priority,
+            cols.invalid,
+            cols.eligible_classes,
+            cols.unavailable_slots,
+        }
+        yes_no_tokens = {"oui", "non", "yes", "no", "true", "false", "0", "1"}
+        detected_choice_cols: list[str] = []
+        for header in student_headers:
+            if header in excluded_cols:
+                continue
+            values = [
+                v for row in student_rows if (v := row.get(header, "").strip())
+            ]
+            if not values:
+                continue
+            unique_vals = set(values)
+            # Exclude constant / yes-no columns and high-cardinality (e.g. timestamp) columns.
+            if len(unique_vals) <= 2 or all(v.lower() in yes_no_tokens for v in unique_vals):
+                continue
+            if len(values) > 10 and len(unique_vals) / len(values) > 0.5:
+                continue
+            if len(values) > len(unique_vals):
+                detected_choice_cols.append(header)
+        present_choice_cols = detected_choice_cols
 
-    present_choice_cols = detected_choice_cols or [
-        c for c in cols.choice_columns if c in student_headers
-    ]
     if not present_choice_cols:
         raise DataValidationError(
             [
-                "Could not detect any choice columns (no columns with repeated values, "
-                f"and none of {', '.join(cols.choice_columns)} found)."
+                "Could not detect any choice columns (none of "
+                f"{', '.join(cols.choice_columns)} found, and no multi-choice columns detected)."
             ]
         )
 

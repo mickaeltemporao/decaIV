@@ -153,7 +153,11 @@ def test_cli_generate_classes_from_students(tmp_path: Path) -> None:
 def test_cli_generate_classes_autodetects_non_unique_columns(tmp_path: Path) -> None:
     s_path = tmp_path / "students.csv"
     s_path.write_text(
-        "student_id,voeu_1,voeu_2\nS1,Math,Bio\nS2,Math,Phys\nS3,Bio,Phys\n",
+        "student_id,voeu_1,voeu_2\n"
+        "S1,Math,Bio\n"
+        "S2,Math,Phys\n"
+        "S3,Bio,Phys\n"
+        "S4,Phys,Math\n",
         encoding="utf-8",
     )
     c_out = tmp_path / "classes.csv"
