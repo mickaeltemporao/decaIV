@@ -444,7 +444,10 @@ function renderResults(data) {
   const select = document.getElementById("student-select");
   const prevId = select.value;
   select.innerHTML = "";
-  data.assignments.forEach((a) => {
+  const sortedForSelect = [...data.assignments].sort((a, b) =>
+    a.student_id.localeCompare(b.student_id)
+  );
+  sortedForSelect.forEach((a) => {
     const opt = document.createElement("option");
     opt.value = a.student_id;
     opt.textContent = `${a.student_id} -> ${a.assigned_class} (${a.assigned_rank ? `Vœu ${a.assigned_rank}` : "Hors vœux"})`;
