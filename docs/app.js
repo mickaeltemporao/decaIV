@@ -536,38 +536,6 @@ function setPreset(name) {
   runOptimization();
 }
 
-function renderInputPreviews() {
-  const stuTbody = document.getElementById("students-preview-tbody");
-  const clsTbody = document.getElementById("classes-preview-tbody");
-  const stuCount = document.getElementById("students-preview-count");
-  const clsCount = document.getElementById("classes-preview-count");
-
-  if (stuTbody) {
-    stuCount.textContent = `${activeStudents.length} étudiants`;
-    stuTbody.innerHTML = "";
-    activeStudents.forEach((s) => {
-      const tr = document.createElement("tr");
-      const cols = [0, 1, 2, 3, 4].map((i) => `<td>${s.choices[i] || ""}</td>`).join("");
-      tr.innerHTML = `<td class="mono">${s.student_id}</td>${cols}`;
-      stuTbody.appendChild(tr);
-    });
-  }
-
-  if (clsTbody) {
-    clsCount.textContent = `${activeClasses.length} cours`;
-    clsTbody.innerHTML = "";
-    activeClasses.forEach((c) => {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td class="mono">${c.class_id}</td>
-        <td class="num">${c.max_capacity ?? "-"}</td>
-        <td class="num">${c.min_capacity ?? "-"}</td>
-      `;
-      clsTbody.appendChild(tr);
-    });
-  }
-}
-
 async function init() {
   try {
     const [stuRes, clsRes, highs] = await Promise.all([
@@ -584,7 +552,6 @@ async function init() {
     activeStudents = defaultStudents;
     activeClasses = defaultClasses;
 
-    renderInputPreviews();
     runOptimization();
   } catch (err) {
     showBanner("error", `Impossible de charger les données ou le moteur de calcul : ${err.message}`);
@@ -635,7 +602,6 @@ function applyUploadedStudents(overrideIdCol = null) {
   sel.value = detected.studentIdCol;
   wrap.classList.remove("hidden");
 
-  renderInputPreviews();
   runOptimization();
 }
 
@@ -677,17 +643,6 @@ document.getElementById("students-upload").addEventListener("change", async (e) 
 
 document.getElementById("student-id-col").addEventListener("change", (e) => {
   applyUploadedStudents(e.target.value);
-});
-
-document.getElementById("use-default-data-btn").addEventListener("click", () => {
-  uploadedParsed = null;
-  activeStudents = defaultStudents;
-  activeClasses = defaultClasses;
-  document.getElementById("students-upload").value = "";
-  document.getElementById("detected-info").classList.add("hidden");
-  document.getElementById("student-id-override-wrap").classList.add("hidden");
-  renderInputPreviews();
-  runOptimization();
 });
 
 document.getElementById("download-csv-btn").addEventListener("click", () => {

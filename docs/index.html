@@ -97,10 +97,7 @@
               <label for="student-id-col">Colonne identifiant étudiant</label>
               <select id="student-id-col"></select>
             </div>
-            <div class="action-row">
-              <a class="btn btn-sm" href="./data/students.csv" download="students_template.csv">Aide : modèle students.csv</a>
-              <button id="use-default-data-btn" type="button" class="btn btn-sm">Données d'exemple</button>
-            </div>
+            <a class="btn btn-sm" href="./data/students.csv" download="students_template.csv">Modèle de données</a>
           </div>
         </details>
       </aside>
@@ -194,56 +191,6 @@
         </div>
       </section>
     </div>
-
-    <!-- Aperçu des données d'entrée -->
-    <section class="card templates-section">
-      <h2>Aperçu des données d'entrée</h2>
-      <p class="template-intro">
-        Voici les cours détectés automatiquement ainsi que la liste des vœux des étudiants.
-      </p>
-      <div class="templates-stack">
-        <div>
-          <div class="template-header">
-            <h3>Cours et capacités</h3>
-            <span id="classes-preview-count" class="badge">0 cours</span>
-          </div>
-          <div class="table-wrap table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>class_id</th>
-                  <th class="num">max_capacity</th>
-                  <th class="num">min_capacity</th>
-                </tr>
-              </thead>
-              <tbody id="classes-preview-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-
-        <div>
-          <div class="template-header">
-            <h3>Vœux des étudiants</h3>
-            <span id="students-preview-count" class="badge">0 étudiants</span>
-          </div>
-          <div class="table-wrap table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>student_id</th>
-                  <th>choice_1</th>
-                  <th>choice_2</th>
-                  <th>choice_3</th>
-                  <th>choice_4</th>
-                  <th>choice_5</th>
-                </tr>
-              </thead>
-              <tbody id="students-preview-tbody"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </section>
   </main>
 
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
