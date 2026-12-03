@@ -641,11 +641,40 @@ function applyUploadedStudents(overrideIdCol = null) {
   runOptimization();
 }
 
+async function parseUploadedFile(file) {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".xlsx") || name.endsWith(".xls")) {
+    if (typeof window.XLSX === "undefined") {
+      throw new Error("Le lecteur Excel n'est pas encore chargé.");
+    }
+    const buf = await file.arrayBuffer();
+    const wb = window.XLSX.read(buf, { type: "array" });
+    const firstSheet = wb.Sheets[wb.SheetNames[0]];
+    const rawRows = window.XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+    if (rawRows.length === 0) return { headers: [], rows: [] };
+    const headers = Object.keys(rawRows[0]).map((h) => h.trim());
+    const rows = rawRows.map((r) => {
+      const obj = {};
+      headers.forEach((h, idx) => {
+        const origKey = Object.keys(rawRows[0])[idx];
+        obj[h] = String(r[origKey] ?? "").trim();
+      });
+      return obj;
+    });
+    return { headers, rows };
+  }
+  return parseCSVWithHeaders(await file.text());
+}
+
 document.getElementById("students-upload").addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  uploadedParsed = parseCSVWithHeaders(await file.text());
-  applyUploadedStudents();
+  try {
+    uploadedParsed = await parseUploadedFile(file);
+    applyUploadedStudents();
+  } catch (err) {
+    showBanner("error", `Impossible de lire le fichier : ${err.message}`);
+  }
 });
 
 document.getElementById("student-id-col").addEventListener("change", (e) => {
