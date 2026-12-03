@@ -431,7 +431,7 @@ def generate_classes_from_students(
         yes_no_tokens = {"oui", "non", "yes", "no", "true", "false", "0", "1"}
         detected_choice_cols: list[str] = []
         for header in student_headers:
-            if header in excluded_cols:
+            if header in excluded_cols or "groupe" in header.lower():
                 continue
             values = [
                 v for row in student_rows if (v := row.get(header, "").strip())
@@ -460,7 +460,7 @@ def generate_classes_from_students(
     for row in student_rows:
         for col in present_choice_cols:
             val = row.get(col, "").strip()
-            if val:
+            if val and not val.lower().startswith("groupe de conf"):
                 unique_classes.add(val)
 
     if not unique_classes:
