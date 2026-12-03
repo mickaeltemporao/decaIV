@@ -586,7 +586,7 @@ document.getElementById("reset-btn").addEventListener("click", () => {
   document.getElementById("min-cap").value = 10;
   document.getElementById("max-cap").value = 22;
   document.getElementById("unranked-penalty").value = -500;
-  document.getElementById("partial-rankings").value = "first";
+  document.getElementById("partial-rankings").value = "normal";
   document.getElementById("allow-unranked").checked = true;
   setPreset("convex");
 });

@@ -40,7 +40,7 @@ default_min_capacity = 10
 priority_weight = 10.0
 invalid_weight = 0.01
 # How to handle students who ranked fewer than K choices: "first", "normal", or "last".
-partial_rankings = "first"
+partial_rankings = "normal"
 
 # Whether a student may be placed in an unranked course if all their choices are full.
 allow_unranked = true
