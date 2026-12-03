@@ -286,17 +286,14 @@ body {
   flex: 1;
 }
 
-details.upload-box {
-  margin-top: 14px;
-  padding-top: 12px;
+.upload-box {
+  margin-top: 16px;
+  padding-top: 14px;
   border-top: 1px solid var(--border);
 }
 
-details.upload-box summary {
-  cursor: pointer;
-  font-size: 0.85rem;
-  font-weight: 600;
-  color: var(--accent);
+.upload-box h3 {
+  margin-top: 0;
 }
 
 .upload-fields {
@@ -318,7 +315,8 @@ details.upload-box summary {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 10px 12px;
+  gap: 8px;
+  padding: 11px 12px;
   border: 1.5px dashed var(--border);
   border-radius: 8px;
   background: var(--surface-alt);
