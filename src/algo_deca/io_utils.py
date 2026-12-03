@@ -655,8 +655,7 @@ def generate_config_and_classes(
         f"default_min_capacity = {resolved_min}\n"
         f"priority_weight = {base_config.optimization.priority_weight}\n"
         f"invalid_weight = {base_config.optimization.invalid_weight}\n"
-        f"prioritize_partial_rankings = "
-        f"{'true' if base_config.optimization.prioritize_partial_rankings else 'false'}\n"
+        f'partial_rankings = "{base_config.optimization.partial_rankings}"\n'
         f"allow_unranked = {'true' if base_config.optimization.allow_unranked else 'false'}\n"
         f"unranked_penalty = {base_config.optimization.unranked_penalty}\n"
         f"tie_break_seed = {base_config.optimization.tie_break_seed}\n"

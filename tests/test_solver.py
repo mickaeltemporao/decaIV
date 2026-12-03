@@ -213,22 +213,33 @@ def test_priority_and_invalid_tiers_weighted_multipliers() -> None:
     assert by_id["S4"].assigned_rank is None
 
 
-def test_prioritize_partial_rankings_gives_limited_students_priority() -> None:
+def test_partial_rankings_first_and_last() -> None:
     classes = [
         ClassInfo(class_id="C1", max_capacity=1),
         ClassInfo(class_id="C2", max_capacity=1),
     ]
     # S1 ranked both C1 and C2; S2 only ranked C1 (fewer than 2 choices).
-    # With prioritize_partial_rankings=True, S2 gets priority for C1.
     students = [
         StudentPreference(student_id="S1", choices=["C1", "C2"]),
         StudentPreference(student_id="S2", choices=["C1"]),
     ]
-    cfg = AppConfig(
+
+    # partial_rankings="first": S2 gets priority for C1.
+    cfg_first = AppConfig(
         columns={"choice_columns": ["choice_1", "choice_2"]},
-        optimization={"rank_weights": [100.0, 80.0], "prioritize_partial_rankings": True},
+        optimization={"rank_weights": [100.0, 80.0], "partial_rankings": "first"},
     )
-    res = solve_assignments(students, classes, cfg)
-    by_id = {a.student_id: a for a in res.assignments}
-    assert by_id["S2"].assigned_class == "C1"
-    assert by_id["S1"].assigned_class == "C2"
+    res_first = solve_assignments(students, classes, cfg_first)
+    by_id_first = {a.student_id: a for a in res_first.assignments}
+    assert by_id_first["S2"].assigned_class == "C1"
+    assert by_id_first["S1"].assigned_class == "C2"
+
+    # partial_rankings="last": S1 gets C1, S2 is placed last into C2.
+    cfg_last = AppConfig(
+        columns={"choice_columns": ["choice_1", "choice_2"]},
+        optimization={"rank_weights": [100.0, 80.0], "partial_rankings": "last"},
+    )
+    res_last = solve_assignments(students, classes, cfg_last)
+    by_id_last = {a.student_id: a for a in res_last.assignments}
+    assert by_id_last["S1"].assigned_class == "C1"
+    assert by_id_last["S2"].assigned_class == "C2"

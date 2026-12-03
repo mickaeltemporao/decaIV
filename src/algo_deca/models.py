@@ -68,7 +68,7 @@ class OptimizationConfig(BaseModel):
     default_min_capacity: int = 0
     priority_weight: float = 10.0
     invalid_weight: float = 0.01
-    prioritize_partial_rankings: bool = False
+    partial_rankings: Literal["normal", "first", "last"] = "normal"
     allow_unranked: bool = True
     unranked_penalty: float = -500.0
     tie_break_seed: int = 42
