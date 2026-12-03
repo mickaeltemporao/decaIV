@@ -113,7 +113,7 @@ def test_cli_end_to_end(tmp_path: Path) -> None:
 
 
 def test_cli_generate_config_creates_classes_and_config(tmp_path: Path) -> None:
-    s_path = tmp_path / "students.csv"
+    s_path = tmp_path / "My Students-File.csv"
     s_path.write_text(
         "Nom complet,voeu_1,voeu_2\n"
         "Alice,Math,Bio\n"
@@ -122,8 +122,7 @@ def test_cli_generate_config_creates_classes_and_config(tmp_path: Path) -> None:
         "Dana,Phys,Math\n",
         encoding="utf-8",
     )
-    c_out = tmp_path / "classes.csv"
-    cfg_out = tmp_path / "custom_config.toml"
+    out_folder = tmp_path / "generated"
 
     gen_res = runner.invoke(
         app,
@@ -131,10 +130,8 @@ def test_cli_generate_config_creates_classes_and_config(tmp_path: Path) -> None:
             "generate-config",
             "-s",
             str(s_path),
-            "-k",
-            str(c_out),
             "-o",
-            str(cfg_out),
+            str(out_folder),
             "--max-capacity",
             "5",
             "--min-capacity",
@@ -142,11 +139,14 @@ def test_cli_generate_config_creates_classes_and_config(tmp_path: Path) -> None:
         ],
     )
     assert gen_res.exit_code == 0, gen_res.output
-    assert c_out.exists()
-    assert cfg_out.exists()
-    cfg_text = cfg_out.read_text(encoding="utf-8")
+    classes_files = list(out_folder.glob("classes_my_students_file_*.csv"))
+    config_files = list(out_folder.glob("config_my_students_file_*.toml"))
+    assert len(classes_files) == 1
+    assert len(config_files) == 1
+
+    cfg_text = config_files[0].read_text(encoding="utf-8")
     assert 'student_id = "Nom complet"' in cfg_text
     assert 'choice_columns = ["voeu_1", "voeu_2"]' in cfg_text
 
-    val_res = runner.invoke(app, ["validate", "-c", str(cfg_out)])
+    val_res = runner.invoke(app, ["validate", "-c", str(config_files[0])])
     assert val_res.exit_code == 0, val_res.output

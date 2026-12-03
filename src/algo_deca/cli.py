@@ -318,12 +318,9 @@ def generate_config(
     students: Annotated[
         Path, typer.Option("--students", "-s", help="Students CSV/XLSX path.")
     ],
-    classes_out: Annotated[
-        Path, typer.Option("--classes-out", "-k", help="Output path for generated classes.csv.")
-    ] = Path("classes.csv"),
-    config_out: Annotated[
-        Path, typer.Option("--config-out", "-o", help="Output path for generated config.toml.")
-    ] = Path("config.toml"),
+    output_dir: Annotated[
+        Path, typer.Option("--output-dir", "-o", help="Output folder for generated files.")
+    ] = Path("outputs"),
     max_capacity: Annotated[
         int | None,
         typer.Option("--max-capacity", help="Default max capacity per class."),
@@ -333,13 +330,12 @@ def generate_config(
         typer.Option("--min-capacity", help="Default min capacity per class."),
     ] = None,
 ) -> None:
-    """Auto-detect columns from a students file and generate classes.csv + config.toml."""
+    """Auto-detect columns from a students file and generate timestamped classes + config."""
     try:
         base_cfg = load_config(Path("config.toml")) if Path("config.toml").exists() else AppConfig()
         c_path, cfg_path, count, choice_cols = generate_config_and_classes(
             students_path=students,
-            classes_out=classes_out,
-            config_out=config_out,
+            output_dir=output_dir,
             base_config=base_cfg,
             max_capacity=max_capacity,
             min_capacity=min_capacity,

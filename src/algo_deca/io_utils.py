@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import re
 import tomllib
+from datetime import UTC, datetime
 from pathlib import Path
 
 import openpyxl
@@ -535,15 +537,24 @@ def _convex_weights_for_count(n: int) -> list[float]:
     return [round(100.0 - 95.0 * ((i / (n - 1)) ** 1.4), 1) for i in range(n)]
 
 
+def _slugify(name: str) -> str:
+    """Convert a filename stem into a lowercase underscore slug."""
+    slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_")
+    return slug or "dataset"
+
+
 def generate_config_and_classes(
     students_path: Path,
-    classes_out: Path,
-    config_out: Path,
+    output_dir: Path,
     base_config: AppConfig,
     max_capacity: int | None = None,
     min_capacity: int | None = None,
 ) -> tuple[Path, Path, int, list[str]]:
-    """Auto-detect columns from a students file and write both classes.csv and config.toml."""
+    """Auto-detect columns from a students file and write timestamped classes + config files."""
+    slug = _slugify(students_path.stem)
+    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    classes_out = output_dir / f"classes_{slug}_{stamp}.csv"
+    config_out = output_dir / f"config_{slug}_{stamp}.toml"
     student_headers, student_rows = _read_tabular(students_path)
     cols = base_config.columns
     excluded_cols = {
