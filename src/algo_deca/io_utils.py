@@ -637,7 +637,7 @@ def generate_config_and_classes(
         "[paths]\n"
         f'students_file = "{students_path.resolve()}"\n'
         f'classes_file = "{classes_out.resolve()}"\n'
-        'output_dir = "outputs"\n\n'
+        'output_dir = "."\n\n'
         "[columns]\n"
         f'student_id = "{student_id_col}"\n'
         f"choice_columns = [{choices_toml}]\n"
