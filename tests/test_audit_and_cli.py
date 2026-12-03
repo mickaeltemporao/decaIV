@@ -148,3 +148,31 @@ def test_cli_generate_classes_from_students(tmp_path: Path) -> None:
     assert "Course A,5,0" in content
     assert "Course B,5,0" in content
     assert "Course C,5,0" in content
+
+
+def test_cli_generate_classes_autodetects_non_unique_columns(tmp_path: Path) -> None:
+    s_path = tmp_path / "students.csv"
+    s_path.write_text(
+        "student_id,voeu_1,voeu_2\nS1,Math,Bio\nS2,Math,Phys\nS3,Bio,Phys\n",
+        encoding="utf-8",
+    )
+    c_out = tmp_path / "classes.csv"
+    gen_res = runner.invoke(
+        app,
+        [
+            "generate-classes",
+            "-s",
+            str(s_path),
+            "-o",
+            str(c_out),
+            "--max-capacity",
+            "5",
+            "--min-capacity",
+            "0",
+        ],
+    )
+    assert gen_res.exit_code == 0, gen_res.output
+    content = c_out.read_text(encoding="utf-8")
+    assert "Bio,5,0" in content
+    assert "Math,5,0" in content
+    assert "Phys,5,0" in content

@@ -417,12 +417,32 @@ def generate_classes_from_students(
     """Extract unique class IDs from a students file and write a classes CSV/XLSX template."""
     student_headers, student_rows = _read_tabular(students_path)
     cols = config.columns
-    present_choice_cols = [c for c in cols.choice_columns if c in student_headers]
+    excluded_cols = {
+        cols.student_id,
+        cols.priority,
+        cols.invalid,
+        cols.eligible_classes,
+        cols.unavailable_slots,
+    }
+    # Detect choice columns automatically: columns with repeated (non-unique) values.
+    detected_choice_cols: list[str] = []
+    for header in student_headers:
+        if header in excluded_cols:
+            continue
+        values = [
+            v for row in student_rows if (v := row.get(header, "").strip())
+        ]
+        if len(values) > len(set(values)):
+            detected_choice_cols.append(header)
+
+    present_choice_cols = detected_choice_cols or [
+        c for c in cols.choice_columns if c in student_headers
+    ]
     if not present_choice_cols:
         raise DataValidationError(
             [
-                f"Students file has none of the configured choice columns: "
-                f"{', '.join(cols.choice_columns)}"
+                "Could not detect any choice columns (no columns with repeated values, "
+                f"and none of {', '.join(cols.choice_columns)} found)."
             ]
         )
 
