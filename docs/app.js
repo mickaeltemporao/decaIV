@@ -619,9 +619,7 @@ function applyUploadedStudents(overrideIdCol = null) {
   const { headers, rows } = uploadedParsed;
   const detected = detectColumnsAndClasses(headers, rows, overrideIdCol);
   activeStudents = detected.students;
-  if (!document.getElementById("classes-upload").files?.length) {
-    activeClasses = detected.classes;
-  }
+  activeClasses = detected.classes;
 
   const infoEl = document.getElementById("detected-info");
   infoEl.textContent = `Détecté : ${activeStudents.length} étudiants, ${detected.choiceCols.length} vœux, ${activeClasses.length} cours.`;
@@ -654,20 +652,11 @@ document.getElementById("student-id-col").addEventListener("change", (e) => {
   applyUploadedStudents(e.target.value);
 });
 
-document.getElementById("classes-upload").addEventListener("change", async (e) => {
-  const file = e.target.files?.[0];
-  if (!file) return;
-  activeClasses = parseClassesRows(parseCSV(await file.text()));
-  renderInputPreviews();
-  runOptimization();
-});
-
 document.getElementById("use-default-data-btn").addEventListener("click", () => {
   uploadedParsed = null;
   activeStudents = defaultStudents;
   activeClasses = defaultClasses;
   document.getElementById("students-upload").value = "";
-  document.getElementById("classes-upload").value = "";
   document.getElementById("detected-info").classList.add("hidden");
   document.getElementById("student-id-override-wrap").classList.add("hidden");
   renderInputPreviews();
