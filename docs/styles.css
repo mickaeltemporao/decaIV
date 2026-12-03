@@ -136,6 +136,21 @@ body {
   font-size: 0.8rem;
 }
 
+.btn-muted {
+  background: var(--surface-alt);
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+.btn-muted:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+.btn-full {
+  width: 100%;
+}
+
 .btn.active-preset {
   background: var(--accent-soft);
   border-color: var(--accent);

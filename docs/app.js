@@ -197,8 +197,19 @@ function buildLPModel(students, classes, params) {
   const studentVars = sortedStudents.map(() => []);
   const classVars = sortedClasses.map(() => []);
 
+  const numRanks = params.rankWeights.length;
   sortedStudents.forEach((stu, sIdx) => {
     const rankMap = new Map(stu.choices.map((cid, r) => [cid, r]));
+    const isPartial = stu.choices.length > 0 && stu.choices.length < numRanks;
+    const tierMultiplier =
+      stu.choices.length === 0
+        ? 0.01
+        : isPartial && params.partialRankings === "first"
+          ? 10.0
+          : isPartial && params.partialRankings === "last"
+            ? 0.01
+            : 1.0;
+
     const candidates = params.allowUnranked
       ? sortedClasses.map((_, cIdx) => cIdx)
       : stu.choices.map((cid) => classIndex.get(cid)).filter((idx) => idx !== undefined);
@@ -206,9 +217,10 @@ function buildLPModel(students, classes, params) {
     candidates.forEach((cIdx) => {
       const cid = sortedClasses[cIdx].class_id;
       const vName = `x_${sIdx}_${cIdx}`;
-      const baseScore = rankMap.has(cid)
+      const rawScore = rankMap.has(cid)
         ? params.rankWeights[rankMap.get(cid)]
         : params.unrankedPenalty;
+      const baseScore = rawScore * tierMultiplier;
       const tie = deterministicTieBreak(params.seed, stu.student_id, cid, 1e-5);
       const totalCoeff = baseScore + tie;
 
@@ -258,6 +270,7 @@ function getParamsFromUI(overrideCapacities = true) {
   const minCap = parseInt(document.getElementById("min-cap").value, 10);
   const maxCap = parseInt(document.getElementById("max-cap").value, 10);
   const unrankedPenalty = parseFloat(document.getElementById("unranked-penalty").value);
+  const partialRankings = document.getElementById("partial-rankings").value;
   const allowUnranked = document.getElementById("allow-unranked").checked;
   return {
     rankWeights,
@@ -265,6 +278,7 @@ function getParamsFromUI(overrideCapacities = true) {
     maxCap,
     seed: DEFAULT_TIE_BREAK_SEED,
     unrankedPenalty: Number.isNaN(unrankedPenalty) ? -500 : unrankedPenalty,
+    partialRankings,
     allowUnranked,
     overrideCapacities,
   };
@@ -476,7 +490,7 @@ function renderStudentAudit(studentId) {
   summaryEl.innerHTML = `
     <strong>${rec.student_id}</strong> a été affecté au cours <strong>${rec.assigned_class}</strong>
     (<strong>${rankLabel}</strong>, score : <code>${rec.preference_score}</code>).<br />
-    Vœux exprimés : <code>${rec.choices.join(" > ")}</code>
+    Vœux exprimés : <code>${rec.choices.join(" <strong>&gt;</strong> ")}</code>
   `;
 
   const missedWrap = document.getElementById("student-missed-wrap");
@@ -572,6 +586,7 @@ document.getElementById("reset-btn").addEventListener("click", () => {
   document.getElementById("min-cap").value = 10;
   document.getElementById("max-cap").value = 21;
   document.getElementById("unranked-penalty").value = -500;
+  document.getElementById("partial-rankings").value = "first";
   document.getElementById("allow-unranked").checked = true;
   setPreset("convex");
 });

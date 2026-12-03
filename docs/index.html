@@ -75,6 +75,15 @@
           <input id="unranked-penalty" type="number" step="10" value="-500" />
         </div>
 
+        <div class="field single-field">
+          <label for="partial-rankings">Vœux incomplets (&lt; 5 choix)</label>
+          <select id="partial-rankings">
+            <option value="first" selected>Prioritaires (placés en premier)</option>
+            <option value="normal">Traitement normal</option>
+            <option value="last">Placés en dernier</option>
+          </select>
+        </div>
+
         <label class="checkbox-row">
           <input id="allow-unranked" type="checkbox" checked />
           Autoriser une affectation hors vœux si nécessaire
@@ -97,7 +106,7 @@
               <label for="student-id-col">Colonne identifiant étudiant</label>
               <select id="student-id-col"></select>
             </div>
-            <a class="btn btn-sm" href="./data/students.csv" download="students_template.csv">Modèle de données</a>
+            <a class="btn btn-muted btn-full" href="./data/students.csv" download="students_template.csv">Modèle de données</a>
           </div>
         </details>
       </aside>
