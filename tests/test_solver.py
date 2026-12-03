@@ -211,3 +211,24 @@ def test_priority_and_invalid_tiers_weighted_multipliers() -> None:
     assert by_id["S3"].assigned_class == "C1"
     assert by_id["S4"].assigned_class == "C2"
     assert by_id["S4"].assigned_rank is None
+
+
+def test_prioritize_partial_rankings_gives_limited_students_priority() -> None:
+    classes = [
+        ClassInfo(class_id="C1", max_capacity=1),
+        ClassInfo(class_id="C2", max_capacity=1),
+    ]
+    # S1 ranked both C1 and C2; S2 only ranked C1 (fewer than 2 choices).
+    # With prioritize_partial_rankings=True, S2 gets priority for C1.
+    students = [
+        StudentPreference(student_id="S1", choices=["C1", "C2"]),
+        StudentPreference(student_id="S2", choices=["C1"]),
+    ]
+    cfg = AppConfig(
+        columns={"choice_columns": ["choice_1", "choice_2"]},
+        optimization={"rank_weights": [100.0, 80.0], "prioritize_partial_rankings": True},
+    )
+    res = solve_assignments(students, classes, cfg)
+    by_id = {a.student_id: a for a in res.assignments}
+    assert by_id["S2"].assigned_class == "C1"
+    assert by_id["S1"].assigned_class == "C2"

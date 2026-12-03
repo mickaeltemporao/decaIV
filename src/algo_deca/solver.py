@@ -68,9 +68,14 @@ def solve_assignments(
 
     for s_idx, student in enumerate(sorted_students):
         rank_map = {cid: r for r, cid in enumerate(student.choices)}
+        is_effective_priority = student.priority or (
+            opt.prioritize_partial_rankings
+            and not student.invalid
+            and 0 < len(student.choices) < num_ranks
+        )
         tier_multiplier = (
             opt.priority_weight
-            if student.priority
+            if is_effective_priority
             else (opt.invalid_weight if student.invalid else 1.0)
         )
         if opt.allow_unranked:

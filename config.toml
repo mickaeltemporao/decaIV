@@ -39,6 +39,7 @@ default_min_capacity = 10
 # Weight multipliers for optional priority (0/1) and invalid (0/1) student tiers.
 priority_weight = 10.0
 invalid_weight = 0.01
+prioritize_partial_rankings = true
 
 # Whether a student may be placed in an unranked course if all their choices are full.
 allow_unranked = true
