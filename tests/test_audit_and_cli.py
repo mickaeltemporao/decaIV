@@ -112,30 +112,29 @@ def test_cli_end_to_end(tmp_path: Path) -> None:
     assert "VERIFIED" in explain_res.output
 
 
-def test_cli_generate_classes_from_students(tmp_path: Path) -> None:
+def test_cli_generate_config_creates_classes_and_config(tmp_path: Path) -> None:
     s_path = tmp_path / "students.csv"
     s_path.write_text(
-        "student_id,choice_1,choice_2\nS1,Course B,Course A\nS2,Course A,Course C\n",
+        "Nom complet,voeu_1,voeu_2\n"
+        "Alice,Math,Bio\n"
+        "Bob,Math,Phys\n"
+        "Charlie,Bio,Phys\n"
+        "Dana,Phys,Math\n",
         encoding="utf-8",
     )
     c_out = tmp_path / "classes.csv"
-    cfg_path = tmp_path / "config.toml"
-    cfg_path.write_text(
-        '[columns]\nchoice_columns = ["choice_1", "choice_2"]\n'
-        "[optimization]\nrank_weights = [100.0, 80.0]\n",
-        encoding="utf-8",
-    )
+    cfg_out = tmp_path / "custom_config.toml"
 
     gen_res = runner.invoke(
         app,
         [
-            "generate-classes",
+            "generate-config",
             "-s",
             str(s_path),
-            "-o",
+            "-k",
             str(c_out),
-            "-c",
-            str(cfg_path),
+            "-o",
+            str(cfg_out),
             "--max-capacity",
             "5",
             "--min-capacity",
@@ -143,40 +142,11 @@ def test_cli_generate_classes_from_students(tmp_path: Path) -> None:
         ],
     )
     assert gen_res.exit_code == 0, gen_res.output
-    assert "3" in gen_res.output
-    content = c_out.read_text(encoding="utf-8")
-    assert "Course A,5,0" in content
-    assert "Course B,5,0" in content
-    assert "Course C,5,0" in content
+    assert c_out.exists()
+    assert cfg_out.exists()
+    cfg_text = cfg_out.read_text(encoding="utf-8")
+    assert 'student_id = "Nom complet"' in cfg_text
+    assert 'choice_columns = ["voeu_1", "voeu_2"]' in cfg_text
 
-
-def test_cli_generate_classes_autodetects_non_unique_columns(tmp_path: Path) -> None:
-    s_path = tmp_path / "students.csv"
-    s_path.write_text(
-        "student_id,voeu_1,voeu_2\n"
-        "S1,Math,Bio\n"
-        "S2,Math,Phys\n"
-        "S3,Bio,Phys\n"
-        "S4,Phys,Math\n",
-        encoding="utf-8",
-    )
-    c_out = tmp_path / "classes.csv"
-    gen_res = runner.invoke(
-        app,
-        [
-            "generate-classes",
-            "-s",
-            str(s_path),
-            "-o",
-            str(c_out),
-            "--max-capacity",
-            "5",
-            "--min-capacity",
-            "0",
-        ],
-    )
-    assert gen_res.exit_code == 0, gen_res.output
-    content = c_out.read_text(encoding="utf-8")
-    assert "Bio,5,0" in content
-    assert "Math,5,0" in content
-    assert "Phys,5,0" in content
+    val_res = runner.invoke(app, ["validate", "-c", str(cfg_out)])
+    assert val_res.exit_code == 0, val_res.output

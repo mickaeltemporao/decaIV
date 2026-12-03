@@ -12,7 +12,7 @@ from rich.table import Table
 
 from algo_deca.audit import explain_student_assignment, write_run_artifacts
 from algo_deca.io_utils import (
-    generate_classes_from_students,
+    generate_config_and_classes,
     load_and_validate_inputs,
     load_config,
 )
@@ -313,17 +313,17 @@ def generate_sample(
     )
 
 
-@app.command("generate-classes")
-def generate_classes(
+@app.command("generate-config")
+def generate_config(
     students: Annotated[
-        Path | None, typer.Option("--students", "-s", help="Students CSV/XLSX path.")
-    ] = None,
-    out: Annotated[
-        Path, typer.Option("--out", "-o", help="Output path for generated classes file.")
+        Path, typer.Option("--students", "-s", help="Students CSV/XLSX path.")
+    ],
+    classes_out: Annotated[
+        Path, typer.Option("--classes-out", "-k", help="Output path for generated classes.csv.")
     ] = Path("classes.csv"),
-    config: Annotated[Path, typer.Option("--config", "-c", help="Path to config.toml.")] = Path(
-        "config.toml"
-    ),
+    config_out: Annotated[
+        Path, typer.Option("--config-out", "-o", help="Output path for generated config.toml.")
+    ] = Path("config.toml"),
     max_capacity: Annotated[
         int | None,
         typer.Option("--max-capacity", help="Default max capacity per class."),
@@ -333,13 +333,14 @@ def generate_classes(
         typer.Option("--min-capacity", help="Default min capacity per class."),
     ] = None,
 ) -> None:
-    """Generate a classes.csv/.xlsx file from unique choices in a students file."""
+    """Auto-detect columns from a students file and generate classes.csv + config.toml."""
     try:
-        cfg, students_path, _, _, _ = _load_effective_config(config, students, None)
-        out_path, count = generate_classes_from_students(
-            students_path=students_path,
-            classes_out=out,
-            config=cfg,
+        base_cfg = load_config(Path("config.toml")) if Path("config.toml").exists() else AppConfig()
+        c_path, cfg_path, count, choice_cols = generate_config_and_classes(
+            students_path=students,
+            classes_out=classes_out,
+            config_out=config_out,
+            base_config=base_cfg,
             max_capacity=max_capacity,
             min_capacity=min_capacity,
         )
@@ -348,8 +349,9 @@ def generate_classes(
         raise typer.Exit(code=1) from exc
 
     console.print(
-        f"[green]Generated {out_path}[/green] with [bold]{count}[/bold] unique classes.\n"
-        f"Next: [bold]uv run deca solve -s {students_path} -k {out_path}[/bold]"
+        f"[green]Generated {c_path}[/green] ({count} unique classes) and "
+        f"[green]{cfg_path}[/green] ({len(choice_cols)} choice columns).\n"
+        f"Next: [bold]uv run deca solve -c {cfg_path}[/bold]"
     )
 
 

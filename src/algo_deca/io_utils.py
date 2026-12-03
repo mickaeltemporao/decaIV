@@ -508,3 +508,147 @@ def generate_classes_from_students(
         )
 
     return classes_out, len(sorted_classes)
+
+
+def _detect_student_id_column(
+    headers: list[str], choice_cols: set[str], excluded: set[str]
+) -> str:
+    """Heuristically pick the student ID column from headers."""
+    preferred = ("student_id", "nom complet", "nom", "etudiant", "étudiant", "id")
+    lower_map = {h.lower().strip(): h for h in headers}
+    for cand in preferred:
+        if cand in lower_map and lower_map[cand] not in choice_cols:
+            return lower_map[cand]
+    for h in headers:
+        if h not in choice_cols and h not in excluded and "soumis" not in h.lower():
+            return h
+    return headers[0]
+
+
+def _convex_weights_for_count(n: int) -> list[float]:
+    """Return convex preference weights of length n."""
+    if n == 5:
+        return [100.0, 80.0, 55.0, 25.0, 5.0]
+    if n == 1:
+        return [100.0]
+    # Smooth convex curve from 100 down to 5
+    return [round(100.0 - 95.0 * ((i / (n - 1)) ** 1.4), 1) for i in range(n)]
+
+
+def generate_config_and_classes(
+    students_path: Path,
+    classes_out: Path,
+    config_out: Path,
+    base_config: AppConfig,
+    max_capacity: int | None = None,
+    min_capacity: int | None = None,
+) -> tuple[Path, Path, int, list[str]]:
+    """Auto-detect columns from a students file and write both classes.csv and config.toml."""
+    student_headers, student_rows = _read_tabular(students_path)
+    cols = base_config.columns
+    excluded_cols = {
+        cols.priority,
+        cols.invalid,
+        cols.eligible_classes,
+        cols.unavailable_slots,
+    }
+    yes_no_tokens = {"oui", "non", "yes", "no", "true", "false", "0", "1"}
+
+    detected_choice_cols: list[str] = []
+    for header in student_headers:
+        if header in excluded_cols or "groupe" in header.lower():
+            continue
+        values = [v for row in student_rows if (v := row.get(header, "").strip())]
+        if not values:
+            continue
+        unique_vals = set(values)
+        if len(unique_vals) <= 2 or all(v.lower() in yes_no_tokens for v in unique_vals):
+            continue
+        if len(values) > 10 and len(unique_vals) / len(values) > 0.5:
+            continue
+        if len(values) > len(unique_vals):
+            detected_choice_cols.append(header)
+
+    if not detected_choice_cols:
+        detected_choice_cols = [c for c in cols.choice_columns if c in student_headers]
+    if not detected_choice_cols:
+        raise DataValidationError(
+            ["Could not detect any choice columns in the students file."]
+        )
+
+    student_id_col = _detect_student_id_column(
+        student_headers, set(detected_choice_cols), excluded_cols
+    )
+
+    unique_classes: set[str] = set()
+    for row in student_rows:
+        for col in detected_choice_cols:
+            val = row.get(col, "").strip()
+            if val and not val.lower().startswith("groupe de conf"):
+                unique_classes.add(val)
+
+    if not unique_classes:
+        raise DataValidationError(["No class choices found in the students file."])
+
+    resolved_max = (
+        max_capacity
+        if max_capacity is not None
+        else (
+            base_config.optimization.default_max_capacity
+            if base_config.optimization.default_max_capacity is not None
+            else 22
+        )
+    )
+    resolved_min = (
+        min_capacity
+        if min_capacity is not None
+        else base_config.optimization.default_min_capacity
+    )
+    if resolved_max < 0 or resolved_min < 0 or resolved_min > resolved_max:
+        raise DataValidationError(
+            [f"Invalid capacities: min_capacity={resolved_min}, max_capacity={resolved_max}."]
+        )
+
+    sorted_classes = sorted(unique_classes)
+    classes_out.parent.mkdir(parents=True, exist_ok=True)
+    with classes_out.open("w", encoding="utf-8", newline="") as fh:
+        writer = csv.writer(fh)
+        writer.writerow([cols.class_id, cols.max_capacity, cols.min_capacity])
+        writer.writerows([[cid, resolved_max, resolved_min] for cid in sorted_classes])
+
+    weights = _convex_weights_for_count(len(detected_choice_cols))
+    choices_toml = ", ".join(f'"{c}"' for c in detected_choice_cols)
+    weights_toml = ", ".join(str(w) for w in weights)
+
+    config_out.parent.mkdir(parents=True, exist_ok=True)
+    toml_text = (
+        "# Auto-generated algo-deca configuration\n\n"
+        "[paths]\n"
+        f'students_file = "{students_path.resolve()}"\n'
+        f'classes_file = "{classes_out.resolve()}"\n'
+        'output_dir = "outputs"\n\n'
+        "[columns]\n"
+        f'student_id = "{student_id_col}"\n'
+        f"choice_columns = [{choices_toml}]\n"
+        f'eligible_classes = "{cols.eligible_classes}"\n'
+        f'unavailable_slots = "{cols.unavailable_slots}"\n'
+        f'priority = "{cols.priority}"\n'
+        f'invalid = "{cols.invalid}"\n'
+        f'class_id = "{cols.class_id}"\n'
+        f'max_capacity = "{cols.max_capacity}"\n'
+        f'min_capacity = "{cols.min_capacity}"\n'
+        f'time_slot = "{cols.time_slot}"\n\n'
+        "[optimization]\n"
+        f"rank_weights = [{weights_toml}]\n"
+        f"default_max_capacity = {resolved_max}\n"
+        f"default_min_capacity = {resolved_min}\n"
+        f"priority_weight = {base_config.optimization.priority_weight}\n"
+        f"invalid_weight = {base_config.optimization.invalid_weight}\n"
+        f"allow_unranked = {'true' if base_config.optimization.allow_unranked else 'false'}\n"
+        f"unranked_penalty = {base_config.optimization.unranked_penalty}\n"
+        f"tie_break_seed = {base_config.optimization.tie_break_seed}\n"
+        f"tie_break_epsilon = {base_config.optimization.tie_break_epsilon}\n"
+        f'solver = "{base_config.optimization.solver}"\n'
+    )
+    config_out.write_text(toml_text, encoding="utf-8")
+    return classes_out, config_out, len(sorted_classes), detected_choice_cols
