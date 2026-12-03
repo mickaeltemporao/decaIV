@@ -304,8 +304,38 @@ details.upload-box summary {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  font-size: 0.82rem;
+  font-size: 0.84rem;
   color: var(--text-muted);
+}
+
+.upload-hint {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.file-picker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 12px;
+  border: 1.5px dashed var(--border);
+  border-radius: 8px;
+  background: var(--surface-alt);
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.file-picker:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.file-picker input[type="file"] {
+  display: none;
 }
 
 /* KPI Strip */

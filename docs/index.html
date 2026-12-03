@@ -95,12 +95,13 @@
         </div>
 
         <details class="upload-box">
-          <summary>Tester avec vos propres fichiers CSV (traités localement)</summary>
+          <summary>Importer vos données (Excel ou CSV)</summary>
           <div class="upload-fields">
-            <div>
-              <strong>Fichier étudiants (.csv ou .xlsx)</strong> :
+            <p class="upload-hint">Vos fichiers restent sur votre ordinateur (aucun envoi vers un serveur).</p>
+            <label class="file-picker" for="students-upload">
+              <span>Choisir un fichier (.xlsx, .csv)</span>
               <input id="students-upload" type="file" accept=".csv,.xlsx,.xls" />
-            </div>
+            </label>
             <div id="detected-info" class="template-note hidden"></div>
             <div id="student-id-override-wrap" class="field hidden">
               <label for="student-id-col">Colonne identifiant étudiant</label>
