@@ -97,7 +97,10 @@
               <label for="student-id-col">Colonne identifiant étudiant</label>
               <select id="student-id-col"></select>
             </div>
-            <button id="use-default-data-btn" type="button" class="btn btn-sm">Revenir aux données d'exemple</button>
+            <div class="action-row">
+              <a class="btn btn-sm" href="./data/students.csv" download="students_template.csv">Aide : modèle students.csv</a>
+              <button id="use-default-data-btn" type="button" class="btn btn-sm">Données d'exemple</button>
+            </div>
           </div>
         </details>
       </aside>
@@ -192,19 +195,38 @@
       </section>
     </div>
 
-    <!-- Modèles de fichiers CSV -->
+    <!-- Aperçu des données d'entrée -->
     <section class="card templates-section">
-      <h2>Modèles de fichiers d'entrée (CSV)</h2>
+      <h2>Aperçu des données d'entrée</h2>
       <p class="template-intro">
-        Voici la structure attendue pour les deux fichiers d'entrée. Vous pouvez télécharger ces modèles et tester vos propres fichiers CSV directement depuis le panneau de gauche.
+        Voici les cours détectés automatiquement ainsi que la liste des vœux des étudiants.
       </p>
-      <div class="templates-grid">
+      <div class="templates-stack">
         <div>
           <div class="template-header">
-            <h3>Vœux des étudiants (<code>students.csv</code>)</h3>
-            <span id="students-preview-count" class="badge">Aperçu de 5 lignes</span>
+            <h3>Cours et capacités</h3>
+            <span id="classes-preview-count" class="badge">0 cours</span>
           </div>
-          <div class="table-wrap">
+          <div class="table-wrap table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>class_id</th>
+                  <th class="num">max_capacity</th>
+                  <th class="num">min_capacity</th>
+                </tr>
+              </thead>
+              <tbody id="classes-preview-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div class="template-header">
+            <h3>Vœux des étudiants</h3>
+            <span id="students-preview-count" class="badge">0 étudiants</span>
+          </div>
+          <div class="table-wrap table-scroll">
             <table>
               <thead>
                 <tr>
@@ -218,33 +240,6 @@
               </thead>
               <tbody id="students-preview-tbody"></tbody>
             </table>
-          </div>
-          <div class="template-footer">
-            <span class="template-note">Une ligne par étudiant, avec les vœux classés par ordre de préférence.</span>
-            <a class="btn btn-sm" href="./data/students.csv" download="students_template.csv">Télécharger students.csv</a>
-          </div>
-        </div>
-
-        <div>
-          <div class="template-header">
-            <h3>Cours et capacités (<code>classes.csv</code>)</h3>
-            <span id="classes-preview-count" class="badge">Aperçu de 5 lignes</span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>class_id</th>
-                  <th class="num">max_capacity</th>
-                  <th class="num">min_capacity</th>
-                </tr>
-              </thead>
-              <tbody id="classes-preview-tbody"></tbody>
-            </table>
-          </div>
-          <div class="template-footer">
-            <span class="template-note">Une ligne par cours, avec le nombre minimal et maximal de places.</span>
-            <a class="btn btn-sm" href="./data/classes.csv" download="classes_template.csv">Télécharger classes.csv</a>
           </div>
         </div>
       </div>

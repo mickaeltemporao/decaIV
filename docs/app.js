@@ -543,10 +543,9 @@ function renderInputPreviews() {
   const clsCount = document.getElementById("classes-preview-count");
 
   if (stuTbody) {
-    const sampleStu = activeStudents.slice(0, 5);
-    stuCount.textContent = `Aperçu : ${sampleStu.length} sur ${activeStudents.length} lignes`;
+    stuCount.textContent = `${activeStudents.length} étudiants`;
     stuTbody.innerHTML = "";
-    sampleStu.forEach((s) => {
+    activeStudents.forEach((s) => {
       const tr = document.createElement("tr");
       const cols = [0, 1, 2, 3, 4].map((i) => `<td>${s.choices[i] || ""}</td>`).join("");
       tr.innerHTML = `<td class="mono">${s.student_id}</td>${cols}`;
@@ -555,10 +554,9 @@ function renderInputPreviews() {
   }
 
   if (clsTbody) {
-    const sampleCls = activeClasses.slice(0, 5);
-    clsCount.textContent = `Aperçu : ${sampleCls.length} sur ${activeClasses.length} lignes`;
+    clsCount.textContent = `${activeClasses.length} cours`;
     clsTbody.innerHTML = "";
-    sampleCls.forEach((c) => {
+    activeClasses.forEach((c) => {
       const tr = document.createElement("tr");
       tr.innerHTML = `
         <td class="mono">${c.class_id}</td>
