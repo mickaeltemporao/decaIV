@@ -89,11 +89,16 @@
           <summary>Tester avec vos propres fichiers CSV (traités localement)</summary>
           <div class="upload-fields">
             <div>
-              <strong>Fichier étudiants (CSV)</strong> (<code>student_id,choice_1..choice_5</code>) :
+              <strong>Fichier étudiants (CSV)</strong> :
               <input id="students-upload" type="file" accept=".csv" />
             </div>
+            <div id="detected-info" class="template-note hidden"></div>
+            <div id="student-id-override-wrap" class="field hidden">
+              <label for="student-id-col">Colonne identifiant étudiant</label>
+              <select id="student-id-col"></select>
+            </div>
             <div>
-              <strong>Fichier cours (CSV)</strong> (<code>class_id,max_capacity,min_capacity</code>) :
+              <strong>Fichier cours (CSV, optionnel)</strong> :
               <input id="classes-upload" type="file" accept=".csv" />
             </div>
             <button id="use-default-data-btn" type="button" class="btn btn-sm">Revenir aux données d'exemple</button>

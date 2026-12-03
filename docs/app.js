@@ -81,12 +81,12 @@ function deterministicTieBreak(seed, studentId, classId, epsilon) {
 }
 
 // --- Simple CSV Parser ---
-function parseCSV(text) {
+function parseCSVWithHeaders(text) {
   const clean = text.replace(/^\uFEFF/, "").trim();
   const lines = clean.split(/\r?\n/).filter((l) => l.trim() !== "");
-  if (lines.length < 2) return [];
+  if (lines.length < 2) return { headers: [], rows: [] };
   const headers = lines[0].split(",").map((h) => h.trim());
-  return lines.slice(1).map((line) => {
+  const rows = lines.slice(1).map((line) => {
     const cells = line.split(",").map((c) => c.trim());
     const obj = {};
     headers.forEach((h, i) => {
@@ -94,6 +94,63 @@ function parseCSV(text) {
     });
     return obj;
   });
+  return { headers, rows };
+}
+
+function parseCSV(text) {
+  return parseCSVWithHeaders(text).rows;
+}
+
+function detectColumnsAndClasses(headers, rows, overrideStudentIdCol = null) {
+  const excluded = new Set(["priority", "invalid", "eligible_classes", "unavailable_slots"]);
+  const yesNoTokens = new Set(["oui", "non", "yes", "no", "true", "false", "0", "1"]);
+
+  const choiceCols = [];
+  for (const h of headers) {
+    if (excluded.has(h) || h.toLowerCase().includes("groupe")) continue;
+    const vals = rows.map((r) => (r[h] || "").trim()).filter((v) => v !== "");
+    if (vals.length === 0) continue;
+    const uniq = new Set(vals);
+    if (uniq.size <= 2 || [...uniq].every((v) => yesNoTokens.has(v.toLowerCase()))) continue;
+    if (vals.length > 10 && uniq.size / vals.length > 0.5) continue;
+    if (vals.length > uniq.size) choiceCols.push(h);
+  }
+
+  let studentIdCol = overrideStudentIdCol;
+  if (!studentIdCol || !headers.includes(studentIdCol)) {
+    const preferred = ["student_id", "nom complet", "nom", "etudiant", "étudiant", "id"];
+    const lowerMap = new Map(headers.map((h) => [h.toLowerCase().trim(), h]));
+    for (const cand of preferred) {
+      if (lowerMap.has(cand) && !choiceCols.includes(lowerMap.get(cand))) {
+        studentIdCol = lowerMap.get(cand);
+        break;
+      }
+    }
+    if (!studentIdCol) {
+      studentIdCol =
+        headers.find((h) => !choiceCols.includes(h) && !excluded.has(h) && !h.toLowerCase().includes("soumis")) ||
+        headers[0];
+    }
+  }
+
+  const students = rows
+    .filter((r) => (r[studentIdCol] || "").trim() !== "")
+    .map((r) => ({
+      student_id: (r[studentIdCol] || "").trim(),
+      choices: choiceCols
+        .map((c) => (r[c] || "").trim())
+        .filter((v) => v !== "" && !v.toLowerCase().startsWith("groupe de conf")),
+    }));
+
+  const uniqueClasses = new Set();
+  students.forEach((s) => s.choices.forEach((c) => uniqueClasses.add(c)));
+  const classes = [...uniqueClasses].sort().map((cid) => ({
+    class_id: cid,
+    max_capacity: null,
+    min_capacity: null,
+  }));
+
+  return { studentIdCol, choiceCols, students, classes };
 }
 
 function parseStudentsRows(rows) {
@@ -555,12 +612,46 @@ document.getElementById("student-select").addEventListener("change", (e) => {
   renderStudentAudit(e.target.value);
 });
 
+let uploadedParsed = null;
+
+function applyUploadedStudents(overrideIdCol = null) {
+  if (!uploadedParsed) return;
+  const { headers, rows } = uploadedParsed;
+  const detected = detectColumnsAndClasses(headers, rows, overrideIdCol);
+  activeStudents = detected.students;
+  if (!document.getElementById("classes-upload").files?.length) {
+    activeClasses = detected.classes;
+  }
+
+  const infoEl = document.getElementById("detected-info");
+  infoEl.textContent = `Détecté : ${activeStudents.length} étudiants, ${detected.choiceCols.length} vœux, ${activeClasses.length} cours.`;
+  infoEl.classList.remove("hidden");
+
+  const wrap = document.getElementById("student-id-override-wrap");
+  const sel = document.getElementById("student-id-col");
+  sel.innerHTML = "";
+  headers.forEach((h) => {
+    const opt = document.createElement("option");
+    opt.value = h;
+    opt.textContent = h;
+    sel.appendChild(opt);
+  });
+  sel.value = detected.studentIdCol;
+  wrap.classList.remove("hidden");
+
+  renderInputPreviews();
+  runOptimization();
+}
+
 document.getElementById("students-upload").addEventListener("change", async (e) => {
   const file = e.target.files?.[0];
   if (!file) return;
-  activeStudents = parseStudentsRows(parseCSV(await file.text()));
-  renderInputPreviews();
-  runOptimization();
+  uploadedParsed = parseCSVWithHeaders(await file.text());
+  applyUploadedStudents();
+});
+
+document.getElementById("student-id-col").addEventListener("change", (e) => {
+  applyUploadedStudents(e.target.value);
 });
 
 document.getElementById("classes-upload").addEventListener("change", async (e) => {
@@ -572,10 +663,13 @@ document.getElementById("classes-upload").addEventListener("change", async (e) =
 });
 
 document.getElementById("use-default-data-btn").addEventListener("click", () => {
+  uploadedParsed = null;
   activeStudents = defaultStudents;
   activeClasses = defaultClasses;
   document.getElementById("students-upload").value = "";
   document.getElementById("classes-upload").value = "";
+  document.getElementById("detected-info").classList.add("hidden");
+  document.getElementById("student-id-override-wrap").classList.add("hidden");
   renderInputPreviews();
   runOptimization();
 });
