@@ -41,6 +41,8 @@ class ColumnsConfig(BaseModel):
     )
     eligible_classes: str = "eligible_classes"
     unavailable_slots: str = "unavailable_slots"
+    priority: str = "priority"
+    invalid: str = "invalid"
     class_id: str = "class_id"
     max_capacity: str = "max_capacity"
     min_capacity: str = "min_capacity"
@@ -64,6 +66,8 @@ class OptimizationConfig(BaseModel):
     rank_weights: list[float] = Field(default_factory=lambda: [100.0, 80.0, 55.0, 25.0, 5.0])
     default_max_capacity: int | None = None
     default_min_capacity: int = 0
+    priority_weight: float = 10.0
+    invalid_weight: float = 0.01
     allow_unranked: bool = True
     unranked_penalty: float = -500.0
     tie_break_seed: int = 42
@@ -97,6 +101,20 @@ class OptimizationConfig(BaseModel):
                     f"rank_weights must be non-increasing, but index {i} ({value[i]}) "
                     f"< index {i + 1} ({value[i + 1]})."
                 )
+        return value
+
+    @field_validator("priority_weight")
+    @classmethod
+    def validate_priority_weight(cls, value: float) -> float:
+        if value < 1.0:
+            raise ValueError("priority_weight must be >= 1.0.")
+        return value
+
+    @field_validator("invalid_weight")
+    @classmethod
+    def validate_invalid_weight(cls, value: float) -> float:
+        if value <= 0.0 or value > 1.0:
+            raise ValueError("invalid_weight must be in (0.0, 1.0].")
         return value
 
     @field_validator("tie_break_epsilon")
@@ -161,6 +179,8 @@ class StudentPreference(BaseModel):
     student_id: str
     choices: list[str]
     eligible_classes: list[str] | None = None
+    priority: bool = False
+    invalid: bool = False
 
 
 class AssignmentRecord(BaseModel):
@@ -171,6 +191,8 @@ class AssignmentRecord(BaseModel):
     assigned_rank: int | None
     preference_score: float
     choices: list[str]
+    priority: bool = False
+    invalid: bool = False
 
 
 class ClassSummary(BaseModel):

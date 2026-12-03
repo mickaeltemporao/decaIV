@@ -186,3 +186,28 @@ def test_300_students_15_classes_sample_solves_fast_and_respects_all_constraints
         assert cs.min_capacity == 10
         assert cs.max_capacity == 21
         assert 10 <= cs.assigned_count <= 21
+
+
+def test_priority_and_invalid_tiers_weighted_multipliers() -> None:
+    classes = [
+        ClassInfo(class_id="C1", max_capacity=1),
+        ClassInfo(class_id="C2", max_capacity=3),
+    ]
+    # S1 (invalid) wants C1, S2 (standard) wants C1, S3 (priority) wants C1.
+    # C1 has 1 seat: S3 (priority, 10x) must get C1.
+    # S4 has no choices (auto-invalid) and must be placed into remaining capacity in C2.
+    students = [
+        StudentPreference(student_id="S1", choices=["C1", "C2"], invalid=True),
+        StudentPreference(student_id="S2", choices=["C1", "C2"]),
+        StudentPreference(student_id="S3", choices=["C1", "C2"], priority=True),
+        StudentPreference(student_id="S4", choices=[], invalid=True),
+    ]
+    cfg = AppConfig(
+        columns={"choice_columns": ["choice_1", "choice_2"]},
+        optimization={"rank_weights": [100.0, 80.0]},
+    )
+    res = solve_assignments(students, classes, cfg)
+    by_id = {a.student_id: a for a in res.assignments}
+    assert by_id["S3"].assigned_class == "C1"
+    assert by_id["S4"].assigned_class == "C2"
+    assert by_id["S4"].assigned_rank is None

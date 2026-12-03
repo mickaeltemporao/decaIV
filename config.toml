@@ -2,17 +2,21 @@
 # Relative paths are resolved relative to the directory containing this config file.
 
 [paths]
-students_file = "examples/students.csv"
-classes_file = "examples/classes.csv"
+students_file = "data/test.xlsx"
+# students_file = "examples/students.csv"
+classes_file = "data/classes.csv"
+# classes_file = "examples/classes.csv"
 output_dir = "outputs"
 
 [columns]
 # Column names in the students file (.csv or .xlsx)
 student_id = "student_id"
 choice_columns = ["choice_1", "choice_2", "choice_3", "choice_4", "choice_5"]
-# Optional schedule-eligibility columns in the students file:
+# Optional schedule-eligibility and tier columns in the students file:
 eligible_classes = "eligible_classes"
 unavailable_slots = "unavailable_slots"
+priority = "priority"
+invalid = "invalid"
 
 # Column names in the courses/classes file (.csv or .xlsx)
 class_id = "class_id"
@@ -29,8 +33,12 @@ rank_weights = [100.0, 80.0, 55.0, 25.0, 5.0]
 
 # Global seat-limit defaults used when max_capacity or min_capacity is omitted/blank
 # in the courses file. Per-course values in the file override these defaults.
-default_max_capacity = 21
+default_max_capacity = 22
 default_min_capacity = 10
+
+# Weight multipliers for optional priority (0/1) and invalid (0/1) student tiers.
+priority_weight = 10.0
+invalid_weight = 0.01
 
 # Whether a student may be placed in an unranked course if all their choices are full.
 allow_unranked = true

@@ -62,6 +62,8 @@ def write_run_artifacts(
         "assigned_class",
         "assigned_rank",
         "preference_score",
+        "priority",
+        "invalid",
         *choice_cols,
     ]
     with assignments_csv.open("w", encoding="utf-8", newline="") as fh:
@@ -77,6 +79,8 @@ def write_run_artifacts(
                     rec.assigned_class,
                     str(rec.assigned_rank) if rec.assigned_rank is not None else "UNRANKED",
                     rec.preference_score,
+                    1 if rec.priority else 0,
+                    1 if rec.invalid else 0,
                     *padded_choices[: len(choice_cols)],
                 ]
             )

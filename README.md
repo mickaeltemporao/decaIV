@@ -36,7 +36,9 @@ Both **`.csv`** (UTF-8 / UTF-8-BOM) and **`.xlsx`** (Excel, first sheet) are sup
 - `student_id` must be unique and non-empty.
 - Each student must rank at least 1 course, with no duplicate courses in their row.
 - Partial rankings (fewer than 5 choices) are supported and trigger a non-fatal warning.
-- **Optional schedule eligibility columns:**
+- **Optional schedule eligibility & tier columns:**
+  - `priority`: `0` or `1` (`1` multiplies preference weights by `priority_weight`, default `10.0`, placing priority students first).
+  - `invalid`: `0` or `1` (`1` multiplies preference weights by `invalid_weight`, default `0.01`, placing them last). Students with no ranked choices are automatically marked `invalid = 1` and placed last.
   - `eligible_classes`: semicolon-separated list of course IDs the student is allowed to take (e.g., `CLS-01;CLS-02;CLS-05`).
   - `unavailable_slots`: semicolon-separated time slots the student cannot attend (e.g., `MON_AM;WED_PM`), matched against `time_slot` in the courses/classes file.
   - When present, both ranked choices and any unranked fallback (`allow_unranked = true`) are strictly restricted to eligible courses.

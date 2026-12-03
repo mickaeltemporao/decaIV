@@ -68,6 +68,11 @@ def solve_assignments(
 
     for s_idx, student in enumerate(sorted_students):
         rank_map = {cid: r for r, cid in enumerate(student.choices)}
+        tier_multiplier = (
+            opt.priority_weight
+            if student.priority
+            else (opt.invalid_weight if student.invalid else 1.0)
+        )
         if opt.allow_unranked:
             if student.eligible_classes is not None:
                 candidate_indices = [class_index[cid] for cid in student.eligible_classes]
@@ -75,14 +80,20 @@ def solve_assignments(
                 candidate_indices = list(range(len(sorted_classes)))
         else:
             candidate_indices = [class_index[cid] for cid in student.choices]
+            if not candidate_indices:
+                raise InfeasibleAssignmentError(
+                    f"Student '{student.student_id}' has no ranked choices and "
+                    "allow_unranked=false."
+                )
         for c_idx in candidate_indices:
             cid = sorted_classes[c_idx].class_id
             var = prob.add_variable(f"x_{s_idx}_{c_idx}", cat=pulp.LpBinary)
             x[(s_idx, c_idx)] = var
             if cid in rank_map:
-                base_scores[(s_idx, c_idx)] = opt.rank_weights[rank_map[cid]]
+                raw_score = opt.rank_weights[rank_map[cid]]
             else:
-                base_scores[(s_idx, c_idx)] = opt.unranked_penalty
+                raw_score = opt.unranked_penalty
+            base_scores[(s_idx, c_idx)] = round(raw_score * tier_multiplier, 6)
             tie_scores[(s_idx, c_idx)] = deterministic_tie_break(
                 opt.tie_break_seed, student.student_id, cid, opt.tie_break_epsilon
             )
@@ -174,6 +185,8 @@ def solve_assignments(
             assigned_rank=rank_num,
             preference_score=chosen_score,
             choices=student.choices,
+            priority=student.priority,
+            invalid=student.invalid,
         )
 
     ordered_assignments = [assigned_by_student[s.student_id] for s in students]

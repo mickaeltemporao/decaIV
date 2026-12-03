@@ -109,6 +109,19 @@ def _read_tabular(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     )
 
 
+def _parse_flag(value: str, field_name: str, row_num: int, errors: list[str]) -> bool:
+    """Parse a 0/1 or boolean flag string, recording an error if invalid."""
+    norm = value.strip().lower()
+    if norm in ("", "0", "false", "non", "no"):
+        return False
+    if norm in ("1", "true", "oui", "yes"):
+        return True
+    errors.append(
+        f"Students row {row_num}: '{field_name}' must be 0 or 1, got '{value}'."
+    )
+    return False
+
+
 def _parse_int(value: str, field_name: str, row_num: int, errors: list[str]) -> int | None:
     """Parse a non-negative integer string, recording an error if invalid."""
     if value == "":
@@ -153,6 +166,8 @@ def load_and_validate_inputs(
     has_time_slot = cols.time_slot in class_headers
     has_eligible_classes = cols.eligible_classes in student_headers
     has_unavailable_slots = cols.unavailable_slots in student_headers
+    has_priority = cols.priority in student_headers
+    has_invalid = cols.invalid in student_headers
 
     required_student_cols = [cols.student_id, *cols.choice_columns]
     missing_student_cols = [c for c in required_student_cols if c not in student_headers]
@@ -220,6 +235,7 @@ def load_and_validate_inputs(
     mentioned_classes: set[str] = set()
     mention_counts: dict[str, int] = {c.class_id: 0 for c in classes}
     partial_rank_count = 0
+    no_choice_count = 0
 
     for idx, row in enumerate(student_rows, start=2):
         sid = row.get(cols.student_id, "")
@@ -286,17 +302,37 @@ def load_and_validate_inputs(
                 mention_counts[choice] += 1
 
         if not choices:
-            errors.append(f"Students row {idx} ('{sid}'): student has no ranked choices.")
+            no_choice_count += 1
+        elif len(choices) < len(cols.choice_columns):
+            partial_rank_count += 1
+
+        is_priority = (
+            _parse_flag(row.get(cols.priority, ""), cols.priority, idx, errors)
+            if has_priority
+            else False
+        )
+        is_invalid = (
+            _parse_flag(row.get(cols.invalid, ""), cols.invalid, idx, errors)
+            if has_invalid
+            else False
+        )
+        if is_priority and is_invalid:
+            errors.append(
+                f"Students row {idx} ('{sid}'): student cannot have both "
+                f"'{cols.priority}=1' and '{cols.invalid}=1'."
+            )
             continue
 
-        if len(choices) < len(cols.choice_columns):
-            partial_rank_count += 1
+        if not choices:
+            is_invalid = True
 
         students.append(
             StudentPreference(
                 student_id=sid,
                 choices=choices,
                 eligible_classes=sorted(eligible_set) if eligible_set is not None else None,
+                priority=is_priority,
+                invalid=is_invalid,
             )
         )
 
@@ -319,6 +355,12 @@ def load_and_validate_inputs(
 
     if errors:
         raise DataValidationError(errors)
+
+    if no_choice_count > 0:
+        warnings.append(
+            f"{no_choice_count} student(s) had no ranked choices and were marked "
+            "invalid (placed last)."
+        )
 
     if partial_rank_count > 0:
         warnings.append(

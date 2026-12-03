@@ -219,3 +219,45 @@ S2,C1,,MON_AM
     assert "S1" in joined
     assert "S2" in joined
     assert "schedule eligibility" in joined
+
+
+def test_priority_invalid_flags_and_no_preferences_allowed(tmp_path: Path) -> None:
+    classes_path = _write_csv(
+        tmp_path / "classes.csv",
+        """
+class_id,max_capacity
+C1,5
+C2,5
+""",
+    )
+    students_path = _write_csv(
+        tmp_path / "students.csv",
+        """
+student_id,choice_1,priority,invalid
+S1,C1,1,0
+S2,C2,0,1
+S3,,0,0
+""",
+    )
+    cfg = AppConfig(
+        columns={"choice_columns": ["choice_1"]},
+        optimization={"rank_weights": [100.0]},
+    )
+    students, _, warnings = load_and_validate_inputs(students_path, classes_path, cfg)
+    by_id = {s.student_id: s for s in students}
+    assert by_id["S1"].priority is True
+    assert by_id["S1"].invalid is False
+    assert by_id["S2"].invalid is True
+    assert by_id["S3"].choices == []
+    assert by_id["S3"].invalid is True
+    assert any("no ranked choices" in w for w in warnings)
+
+    bad_students = _write_csv(
+        tmp_path / "bad_students.csv",
+        """
+student_id,choice_1,priority,invalid
+S1,C1,1,1
+""",
+    )
+    with pytest.raises(DataValidationError, match="cannot have both"):
+        load_and_validate_inputs(bad_students, classes_path, cfg)
