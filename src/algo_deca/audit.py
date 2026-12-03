@@ -396,7 +396,10 @@ def export_clean_assignments(
     if not mapping:
         raise ValueError(f"No valid (class_code, instructor) rows found in {map_path}")
 
-    target_out = out_path if out_path is not None else csv_path.parent / "clean_assignments.csv"
+    stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+    target_out = (
+        out_path if out_path is not None else csv_path.parent / f"clean_assignments_{stamp}.csv"
+    )
     target_out.parent.mkdir(parents=True, exist_ok=True)
 
     unmatched: list[str] = []
