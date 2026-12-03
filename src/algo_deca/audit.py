@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import csv
+import difflib
 import json
+import re
 import sys
+import unicodedata
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -323,3 +326,96 @@ def explain_student_assignment(run_path: Path, student_id: str) -> dict[str, Any
         "missed_higher_choices": missed_choices,
         "parameters": manifest["parameters"],
     }
+
+
+def _normalize_text(text: str) -> str:
+    """Lowercase, strip accents, and collapse non-alphanumeric characters."""
+    decomposed = unicodedata.normalize("NFKD", text)
+    ascii_only = "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", ascii_only.lower()).strip()
+
+
+def _match_instructor_code(
+    assigned_class: str, mapping: list[tuple[str, str]]
+) -> str | None:
+    """Match an assigned_class string to a class_code via normalized substring or fuzzy match."""
+    norm_class = _normalize_text(assigned_class)
+    compact_class = norm_class.replace(" ", "")
+
+    # 1. Exact normalized substring match (handles "LE MOING" vs "LEMOING" via compact form)
+    for code, instructor in mapping:
+        norm_inst = _normalize_text(instructor)
+        if not norm_inst:
+            continue
+        if norm_inst in norm_class or norm_inst.replace(" ", "") in compact_class:
+            return code
+
+    # 2. Fuzzy match against the leading instructor prefix (before the first period)
+    prefix = _normalize_text(assigned_class.split(".")[0])
+    best_code: str | None = None
+    best_ratio = 0.0
+    for code, instructor in mapping:
+        ratio = difflib.SequenceMatcher(None, _normalize_text(instructor), prefix).ratio()
+        if ratio > best_ratio:
+            best_ratio = ratio
+            best_code = code
+    return best_code if best_ratio >= 0.78 else None
+
+
+def export_clean_assignments(
+    assignments_or_run_path: Path,
+    map_path: Path,
+    out_path: Path | None = None,
+) -> tuple[Path, int, list[str]]:
+    """Export a clean 2-column CSV (student_id, class_code) using an instructor->code map."""
+    if not assignments_or_run_path.exists():
+        raise FileNotFoundError(f"Path not found: {assignments_or_run_path}")
+    if assignments_or_run_path.is_dir():
+        csv_files = sorted(assignments_or_run_path.glob("assignments_*.csv"))
+        if not csv_files:
+            raise FileNotFoundError(f"No assignments_*.csv found in {assignments_or_run_path}")
+        csv_path = csv_files[0]
+    else:
+        csv_path = assignments_or_run_path
+
+    if not map_path.exists():
+        raise FileNotFoundError(f"Mapping file not found: {map_path}")
+
+    mapping: list[tuple[str, str]] = []
+    with map_path.open("r", encoding="utf-8-sig", newline="") as fh:
+        reader = csv.reader(fh)
+        for row in reader:
+            cells = [c.strip() for c in row if c.strip()]
+            if len(cells) < 2:
+                continue
+            # Skip header row if present
+            if cells[0].lower() in ("class_code", "code", "class_id"):
+                continue
+            mapping.append((cells[0], cells[1]))
+
+    if not mapping:
+        raise ValueError(f"No valid (class_code, instructor) rows found in {map_path}")
+
+    target_out = out_path if out_path is not None else csv_path.parent / "clean_assignments.csv"
+    target_out.parent.mkdir(parents=True, exist_ok=True)
+
+    unmatched: list[str] = []
+    rows_written = 0
+    with (
+        csv_path.open("r", encoding="utf-8-sig", newline="") as in_fh,
+        target_out.open("w", encoding="utf-8", newline="") as out_fh,
+    ):
+        reader = csv.DictReader(in_fh)
+        writer = csv.writer(out_fh)
+        writer.writerow(["student_id", "class_code"])
+        for row in reader:
+            sid = row["student_id"].strip()
+            assigned = row["assigned_class"].strip()
+            code = _match_instructor_code(assigned, mapping)
+            if code is None:
+                unmatched.append(assigned)
+                code = assigned
+            writer.writerow([sid, code])
+            rows_written += 1
+
+    return target_out, rows_written, sorted(set(unmatched))

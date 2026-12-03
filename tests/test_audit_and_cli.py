@@ -150,3 +150,32 @@ def test_cli_generate_config_creates_classes_and_config(tmp_path: Path) -> None:
 
     val_res = runner.invoke(app, ["validate", "-c", str(config_files[0])])
     assert val_res.exit_code == 0, val_res.output
+
+
+def test_cli_clean_matches_instructors_with_minor_typos(tmp_path: Path) -> None:
+    assign_csv = tmp_path / "assignments_20261203_120000_abcd1234.csv"
+    assign_csv.write_text(
+        "run_id,run_timestamp_utc,student_id,assigned_class,assigned_rank,preference_score\n"
+        "id1,2026-12-03T12:00:00Z,Alice,DELLA SUDDA Magali. Pourquoi travailler,1,100\n"
+        "id1,2026-12-03T12:00:00Z,Bob,LEMOING Sébastien. Text as data,2,80\n"
+        "id1,2026-12-03T12:00:00Z,Charlie,BUYSSENS Jean. Ethnographie,1,100\n",
+        encoding="utf-8",
+    )
+    map_csv = tmp_path / "map.csv"
+    map_csv.write_text(
+        "class_code,instructor\n"
+        "2A_DECA_4_5,DELLA SUDA Magali\n"
+        "2A_DECA_4_8,LE MOING Sébastien\n"
+        "2A_DECA_4_13,BUYSSENS JEAN\n",
+        encoding="utf-8",
+    )
+    out_csv = tmp_path / "clean.csv"
+    res = runner.invoke(
+        app,
+        ["clean", "-a", str(assign_csv), "-m", str(map_csv), "-o", str(out_csv)],
+    )
+    assert res.exit_code == 0, res.output
+    text = out_csv.read_text(encoding="utf-8")
+    assert "Alice,2A_DECA_4_5" in text
+    assert "Bob,2A_DECA_4_8" in text
+    assert "Charlie,2A_DECA_4_13" in text

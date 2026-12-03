@@ -10,7 +10,11 @@ from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
 
-from algo_deca.audit import explain_student_assignment, write_run_artifacts
+from algo_deca.audit import (
+    explain_student_assignment,
+    export_clean_assignments,
+    write_run_artifacts,
+)
 from algo_deca.io_utils import (
     generate_config_and_classes,
     load_and_validate_inputs,
@@ -349,6 +353,38 @@ def generate_config(
         f"[green]{cfg_path}[/green] ({len(choice_cols)} choice columns).\n"
         f"Next: [bold]uv run deca solve -c {cfg_path}[/bold]"
     )
+
+
+@app.command()
+def clean(
+    assignments: Annotated[
+        Path,
+        typer.Option(
+            "--assignments", "-a", help="Path to assignments_*.csv or a run_* folder."
+        ),
+    ],
+    map_file: Annotated[
+        Path,
+        typer.Option("--map", "-m", help="CSV file with (class_code, instructor_name) columns."),
+    ],
+    out: Annotated[
+        Path | None,
+        typer.Option("--out", "-o", help="Output CSV path (defaults to clean_assignments.csv)."),
+    ] = None,
+) -> None:
+    """Export a clean (student_id, class_code) CSV by matching instructor names."""
+    try:
+        out_path, count, unmatched = export_clean_assignments(assignments, map_file, out)
+    except (FileNotFoundError, ValueError) as exc:
+        console.print(f"[red bold]Error:[/red bold] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    console.print(f"[green]Wrote {count} rows to {out_path}[/green]")
+    if unmatched:
+        console.print(
+            f"[yellow]Warning:[/yellow] {len(unmatched)} class(es) could not be matched: "
+            + ", ".join(unmatched)
+        )
 
 
 if __name__ == "__main__":
