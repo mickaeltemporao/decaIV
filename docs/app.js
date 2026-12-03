@@ -476,6 +476,7 @@ function renderResults(data) {
   }
   renderStudentAudit(select.value);
 
+  document.getElementById("download-simple-csv-btn").disabled = false;
   document.getElementById("download-csv-btn").disabled = false;
   document.getElementById("download-json-btn").disabled = false;
 }
@@ -663,6 +664,25 @@ document.getElementById("student-id-col").addEventListener("change", (e) => {
   applyUploadedStudents(e.target.value);
 });
 
+function csvEscape(val) {
+  const s = String(val ?? "");
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+document.getElementById("download-simple-csv-btn").addEventListener("click", () => {
+  if (!lastRunData) return;
+  const stamp = lastRunData.timestampUtc.replace(/[-:]/g, "").replace("T", "_").replace("Z", "");
+  const header = "student_id,assigned_class";
+  const rows = lastRunData.assignments.map((a) =>
+    [a.student_id, a.assigned_class].map(csvEscape).join(",")
+  );
+  downloadFile(
+    `affectations_${stamp}.csv`,
+    "\uFEFF" + [header, ...rows].join("\n") + "\n",
+    "text/csv;charset=utf-8"
+  );
+});
+
 document.getElementById("download-csv-btn").addEventListener("click", () => {
   if (!lastRunData) return;
   const stamp = lastRunData.timestampUtc.replace(/[-:]/g, "").replace("T", "_").replace("Z", "");
@@ -678,9 +698,15 @@ document.getElementById("download-csv-btn").addEventListener("click", () => {
       a.assigned_rank ?? "UNRANKED",
       a.preference_score,
       ...padded,
-    ].join(",");
+    ]
+      .map(csvEscape)
+      .join(",");
   });
-  downloadFile(`assignments_${stamp}_${shortId}.csv`, [header, ...rows].join("\n") + "\n", "text/csv");
+  downloadFile(
+    `assignments_${stamp}_${shortId}.csv`,
+    "\uFEFF" + [header, ...rows].join("\n") + "\n",
+    "text/csv;charset=utf-8"
+  );
 });
 
 document.getElementById("download-json-btn").addEventListener("click", () => {
