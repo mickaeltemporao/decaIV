@@ -81,13 +81,41 @@ function deterministicTieBreak(seed, studentId, classId, epsilon) {
 }
 
 // --- Simple CSV Parser ---
+function splitCSVLine(line) {
+  const cells = [];
+  let cur = "";
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"' && line[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      cells.push(cur.trim());
+      cur = "";
+    } else {
+      cur += ch;
+    }
+  }
+  cells.push(cur.trim());
+  return cells;
+}
+
 function parseCSVWithHeaders(text) {
   const clean = text.replace(/^\uFEFF/, "").trim();
   const lines = clean.split(/\r?\n/).filter((l) => l.trim() !== "");
   if (lines.length < 2) return { headers: [], rows: [] };
-  const headers = lines[0].split(",").map((h) => h.trim());
+  const headers = splitCSVLine(lines[0]);
   const rows = lines.slice(1).map((line) => {
-    const cells = line.split(",").map((c) => c.trim());
+    const cells = splitCSVLine(line);
     const obj = {};
     headers.forEach((h, i) => {
       obj[h] = cells[i] ?? "";
@@ -662,6 +690,82 @@ document.getElementById("students-upload").addEventListener("change", async (e) 
 
 document.getElementById("student-id-col").addEventListener("change", (e) => {
   applyUploadedStudents(e.target.value);
+});
+
+document.getElementById("results-upload").addEventListener("change", async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const { headers, rows } = parseCSVWithHeaders(await file.text());
+    if (!headers.includes("student_id") || !headers.includes("assigned_class")) {
+      throw new Error("Le fichier doit contenir les colonnes 'student_id' et 'assigned_class'.");
+    }
+    const choiceCols = headers.filter((h) => /^choice_\d+$/i.test(h));
+    const rankCounts = { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, UNRANKED: 0 };
+    const assignedCounts = new Map();
+    const firstChoiceDemand = new Map();
+    let totalScore = 0;
+
+    const assignments = rows.map((r) => {
+      const choices = choiceCols.map((c) => r[c]).filter((v) => v && v !== "");
+      const rawRank = r.assigned_rank;
+      const rank =
+        rawRank && rawRank !== "UNRANKED" && !Number.isNaN(parseInt(rawRank, 10))
+          ? parseInt(rawRank, 10)
+          : choices.includes(r.assigned_class)
+            ? choices.indexOf(r.assigned_class) + 1
+            : null;
+      const score = r.preference_score ? parseFloat(r.preference_score) : 0;
+      totalScore += Number.isNaN(score) ? 0 : score;
+      if (rank !== null) rankCounts[String(rank)] = (rankCounts[String(rank)] || 0) + 1;
+      else rankCounts.UNRANKED += 1;
+
+      assignedCounts.set(r.assigned_class, (assignedCounts.get(r.assigned_class) || 0) + 1);
+      if (choices[0]) {
+        firstChoiceDemand.set(choices[0], (firstChoiceDemand.get(choices[0]) || 0) + 1);
+      }
+      return {
+        student_id: r.student_id,
+        assigned_class: r.assigned_class,
+        assigned_rank: rank,
+        preference_score: Number.isNaN(score) ? 0 : score,
+        choices,
+      };
+    });
+
+    const params = getParamsFromUI(true);
+    const allClasses = [...new Set([...assignedCounts.keys(), ...firstChoiceDemand.keys()])].sort();
+    const classSummaries = allClasses.map((cid) => {
+      const count = assignedCounts.get(cid) || 0;
+      const fc = firstChoiceDemand.get(cid) || 0;
+      const maxCap = Math.max(params.maxCap, count);
+      return {
+        class_id: cid,
+        assigned_count: count,
+        min_capacity: params.minCap,
+        max_capacity: maxCap,
+        utilization_pct: maxCap > 0 ? (count / maxCap) * 100 : 0,
+        first_choice_demand: fc,
+        is_bottleneck: fc > maxCap || (count === maxCap && fc >= maxCap),
+      };
+    });
+
+    lastRunData = {
+      runId: rows[0]?.run_id || generateUUIDv4(),
+      timestampUtc: rows[0]?.run_timestamp_utc || new Date().toISOString().replace(/\.\d{3}Z$/, "Z"),
+      elapsedMs: 0,
+      totalScore,
+      params,
+      rankCounts,
+      classSummaries,
+      assignments,
+    };
+    hideBanner();
+    renderResults(lastRunData);
+    showBanner("info", `Résultats chargés depuis ${file.name} (${assignments.length} étudiants).`);
+  } catch (err) {
+    showBanner("error", `Impossible de charger les résultats : ${err.message}`);
+  }
 });
 
 function csvEscape(val) {
